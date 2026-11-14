@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using UnityCodeGen;
 using UnityEditor;
 using UnityEngine;
@@ -112,17 +113,24 @@ namespace CherryFramework.ModelService.Editor
         /// to match the template, otherwise a class of the same name from
         /// another namespace is picked up instead.
         /// </summary>
-        private static string FindTemplateAssetPath(Type template)
+        public static string FindTemplateAssetPath(Type template)
         {
             var baseName = GetBaseName(template);
 
-            foreach (var guid in AssetDatabase.FindAssets($"{baseName} t:MonoScript"))
+            // [PATCH] A model file is named "<template>Model.Generated.cs", so the text search
+            // below always finds the model of a previous run as well. Treating that file as the
+            // template source (the loose DeclaresType check used to allow it) moves the output
+            // one "generated" folder deeper on every run. Generated models are never template
+            // sources, so they are filtered out, and a file named after the template is preferred.
+            var candidates = AssetDatabase.FindAssets($"{baseName} t:MonoScript")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Where(x => !IsGeneratedAsset(x))
+                .OrderBy(x => string.Equals(Path.GetFileNameWithoutExtension(x), baseName, StringComparison.Ordinal) ? 0 : 1)
+                .ToList();
+
+            foreach (var assetPath in candidates)
             {
-                var assetPath = AssetDatabase.GUIDToAssetPath(guid);
-
-                if (string.IsNullOrEmpty(assetPath))
-                    continue;
-
                 var script = AssetDatabase.LoadAssetAtPath<MonoScript>(assetPath);
 
                 if (script == null)
@@ -139,6 +147,23 @@ namespace CherryFramework.ModelService.Editor
         }
 
         /// <summary>
+        /// True for the output of this generator: a "<name>.Generated.cs" file, or a
+        /// script inside a "generated" folder. Such files are never template sources.
+        /// </summary>
+        private static bool IsGeneratedAsset(string assetPath)
+        {
+            var normalized = assetPath.Replace('\\', '/');
+
+            if (normalized.EndsWith(CodeGenConstants.FilenameEnd, StringComparison.Ordinal))
+                return true;
+
+            var folder = Path.GetDirectoryName(normalized);
+
+            return !string.IsNullOrEmpty(folder)
+                && string.Equals(Path.GetFileName(folder), CodeGenConstants.GeneratedFolderName, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// The fallback for a template whose class does not live in a file of
         /// the same name, where the class of the script cannot be resolved.
         /// </summary>
@@ -149,7 +174,10 @@ namespace CherryFramework.ModelService.Editor
 
             var text = File.ReadAllText(assetPath);
 
-            return text.Contains($"namespace {templateNamespace}") && text.Contains($"class {baseName}");
+            // [PATCH] Whole-word matching: "namespace X" must not match "namespace X.generated"
+            // and "class X" must not match "class XModel".
+            return Regex.IsMatch(text, $"namespace\\s+{Regex.Escape(templateNamespace)}\\s*\\{{")
+                && Regex.IsMatch(text, $"class\\s+{Regex.Escape(baseName)}\\s*(\\{{|<|:)");
         }
 
         /// <summary>

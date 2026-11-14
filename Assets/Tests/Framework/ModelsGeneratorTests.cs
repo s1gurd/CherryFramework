@@ -26,6 +26,18 @@ namespace CherryFramework.Tests
         }
 
         [Test]
+        public void Generator_DoesNotTreatItsOwnModelAsTheTemplateSource()
+        {
+            // The model of a previous run is named after its template and repeats the
+            // namespace and the class name of the template as prefixes, so a loose
+            // lookup stops at the model and every run writes one "generated" folder
+            // deeper.
+            var sourcePath = ModelsGenerator.FindTemplateAssetPath(GetSampleTemplate());
+
+            Assert.AreEqual("Assets/Sample/Scripts/DataModels/GameStateData.cs", sourcePath);
+        }
+
+        [Test]
         public void Generator_UsesTheNamespaceOfTheTemplateWithTheGeneratedSuffix()
         {
             var modelNamespace = ModelsGenerator.GetModelNamespace(GetSampleTemplate());

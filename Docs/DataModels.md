@@ -919,7 +919,12 @@ is the namespace of the template with a `generated` suffix, so the model of
 
 The generator looks the source file of the template up through the
 AssetDatabase, so the folder of the template does not have to follow its
-namespace. When the source file cannot be found, the model is written to
+namespace. A model of a previous run is named after its template
+(`GameStateDataModel.Generated.cs`) and repeats its namespace and class name
+as prefixes, so the lookup never accepts a `*.Generated.cs` file, never looks
+inside a `generated` folder, and prefers the file named after the template -
+otherwise the model is written one `generated` folder deeper on every run.
+When the source file cannot be found, the model is written to
 `Assets/Scripts/GeneratedDataModels` and the generator says so in the
 console.
 
@@ -1355,7 +1360,8 @@ processors, the singleton and the transient models and the storage round trip.
 
 `Assets/Tests/Framework/ModelsGeneratorTests.cs` pins where the generator
 puts a model: the `generated` folder next to the template, the namespace of
-the template with the `generated` suffix and the name of the file.
+the template with the `generated` suffix, the name of the file, and the fact
+that the model of a previous run is never mistaken for the template itself.
 
 ---
 

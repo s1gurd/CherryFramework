@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Русская версия релиза 1.1: [changelog_1_1_rus.md](changelog_1_1_rus.md).
 
+## [Unreleased]
+
+### Fixed
+
+- **Models generator: the model of a previous run could be taken for the
+  template.** A model file is named after its template
+  (`GameStateDataModel.Generated.cs`) and repeats the namespace and the class
+  name of the template as prefixes, so the lookup of the template source could
+  stop at the model, and the model moved one `generated` folder deeper on
+  every run. The lookup now skips `*.Generated.cs` files and `generated`
+  folders, prefers the file named after the template, and matches the
+  namespace and the class name as whole words.
+
 ## [1.1] - 2026-10-20
 
 The dependency installer, an automated test suite for the runtime, the binding
